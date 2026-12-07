@@ -3,6 +3,7 @@
   "description": "The dependency policy of every smartcard-go repository.",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "schedule:weekly"],
   "postUpdateOptions": ["gomodTidy"],
+  "platformCommit": "disabled",
   "packageRules": [
     {
       "description": "Go modules come in one pull request, and a person reads it: new code in a smart-card library is reviewed before it is merged.",

@@ -9,6 +9,10 @@ The dependency policy shared by every `smartcard-go` repository, as a
 - Action updates, which are pinned to commit SHAs, merge themselves once CI
   passes. So does the `golangci-lint` version that the lint workflow runs.
 - Each repository has a Dependency Dashboard issue listing what is pending.
+- Renovate pushes its branches with git rather than making its commits through
+  GitHub's API (`platformCommit` is disabled): the organization's repositories
+  use SHA-256 object IDs, and Renovate's API commits find no changes in them, so
+  it would create no branch at all. Its commits are not marked Verified.
 
 ## Use
 
