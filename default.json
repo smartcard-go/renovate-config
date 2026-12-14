@@ -1,24 +1,148 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "The dependency policy of every smartcard-go repository.",
-  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "schedule:weekly"],
-  "postUpdateOptions": ["gomodTidy"],
+  "description": "The shared dependency and automerge policy for every smartcard-go repository.",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigestsToSemver",
+    "schedule:weekly"
+  ],
+  "timezone": "Europe/Stockholm",
+  "configMigration": true,
   "platformCommit": "disabled",
+  "platformAutomerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "auto",
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 0,
+  "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"],
+    "schedule": ["at any time"],
+    "minimumReleaseAge": "0 days"
+  },
   "packageRules": [
     {
-      "description": "Go modules come in one pull request, and a person reads it: new code in a smart-card library is reviewed before it is merged.",
+      "description": "Default grouping for uncategorized Go modules (reviewed by a person before merge).",
       "matchManagers": ["gomod"],
       "groupName": "Go modules"
     },
     {
-      "description": "Actions come in one pull request, and merge themselves once CI passes.",
+      "description": "Internal smartcard-go modules propagate immediately and automerge once CI passes.",
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["github.com/smartcard-go/**"],
+      "groupName": "smartcard-go Go modules",
+      "schedule": ["at any time"],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "Automerge non-major updates to internal smartcard-go Go modules.",
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["github.com/smartcard-go/**"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "automerge": true
+    },
+    {
+      "description": "Go dev and lint tools in tools/go.mod automerge after cooldown once CI passes.",
+      "matchManagers": ["gomod"],
+      "matchFileNames": ["**/tools/go.mod"],
+      "groupName": "Go dev tools"
+    },
+    {
+      "description": "Automerge non-major updates in tools/go.mod.",
+      "matchManagers": ["gomod"],
+      "matchFileNames": ["**/tools/go.mod"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "automerge": true
+    },
+    {
+      "description": "Go toolchain patch updates (e.g. 1.27.4 -> 1.27.5) automerge after cooldown.",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["golang"],
+      "groupName": "Go toolchain"
+    },
+    {
+      "description": "Automerge Go toolchain patch updates only (minor releases like 1.27 -> 1.28 require review).",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["golang"],
+      "matchUpdateTypes": ["patch"],
+      "automerge": true
+    },
+    {
+      "description": "Indirect Go module updates automerge after cooldown once CI passes.",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["indirect"],
+      "groupName": "Go indirect modules"
+    },
+    {
+      "description": "Automerge non-major indirect Go module updates.",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["indirect"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "automerge": true
+    },
+    {
+      "description": "Trusted core Go ecosystem packages automerge non-major updates after 3-day cooldown once CI passes.",
+      "matchManagers": ["gomod"],
+      "matchPackageNames": [
+        "golang.org/x/**",
+        "google.golang.org/**",
+        "github.com/spf13/**",
+        "go.yaml.in/yaml/**",
+        "github.com/fxamacker/cbor/**",
+        "github.com/ebitengine/purego",
+        "github.com/awnumar/memguard",
+        "github.com/awnumar/memcall",
+        "connectrpc.com/**",
+        "buf.build/**"
+      ],
+      "groupName": "Go ecosystem modules"
+    },
+    {
+      "description": "Automerge non-major updates to trusted Go ecosystem modules.",
+      "matchManagers": ["gomod"],
+      "matchPackageNames": [
+        "golang.org/x/**",
+        "google.golang.org/**",
+        "github.com/spf13/**",
+        "go.yaml.in/yaml/**",
+        "github.com/fxamacker/cbor/**",
+        "github.com/ebitengine/purego",
+        "github.com/awnumar/memguard",
+        "github.com/awnumar/memcall",
+        "connectrpc.com/**",
+        "buf.build/**"
+      ],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "automerge": true
+    },
+    {
+      "description": "Internal smartcard-go/.github reusable workflows propagate immediately and automerge.",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["smartcard-go/**"],
+      "groupName": "smartcard-go workflows",
+      "schedule": ["at any time"],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "GitHub Actions and workflow tool versions come in one PR and automerge after cooldown.",
       "matchManagers": ["github-actions", "custom.regex"],
+      "matchPackageNames": ["!smartcard-go/**"],
       "groupName": "GitHub Actions"
     },
     {
+      "description": "Automerge non-major GitHub Actions and workflow tool updates once CI passes.",
       "matchManagers": ["github-actions", "custom.regex"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
       "automerge": true
+    },
+    {
+      "description": "Never automerge major version updates across any manager.",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
     }
   ],
   "customManagers": [
@@ -26,9 +150,20 @@
       "customType": "regex",
       "description": "The golangci-lint version that golangci-lint-action runs.",
       "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
-      "matchStrings": ["uses: golangci/golangci-lint-action@[^\\n]*\\n\\s+with:\\s+version: (?<currentValue>v\\S+)"],
+      "matchStrings": [
+        "uses: golangci/golangci-lint-action@[^\\n]*\\n\\s+with:\\s+version: (?<currentValue>v\\S+)"
+      ],
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "golangci/golangci-lint"
+    },
+    {
+      "customType": "regex",
+      "description": "Go CLI tools invoked directly via `go run <module>@<version>` in workflows (e.g. actionlint).",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "go run (?<depName>github\\.com/[^\\s@]+)@(?<currentValue>v\\S+)"
+      ],
+      "datasourceTemplate": "go"
     }
   ]
 }
